@@ -1,0 +1,71 @@
+# When using LAMMPS-GUI in your project, please cite: https://doi.org/10.33011/livecoms.6.1.3037
+
+
+
+shell cd /Users/andressortogodoy/lammps/project
+
+#Setting how each parameter will behave
+units real
+atom_style full
+bond_style harmonic
+angle_style harmonic
+dihedral_style harmonic
+pair_style lj/cut/coul/long 10
+kspace_style ewald 1e-5
+special_bonds lj 0.0 0.0 0.5 coul 0.0 0.0 1.0 angle yes
+
+# Creating a box for the system to be in
+region box block -30 30 -15 15 -15 15
+create_box 7 box bond/types 4 angle/types 6 dihedral/types 3 &
+    extra/bond/per/atom 6 extra/angle/per/atom 16 extra/dihedral/per/atom 48 extra/special/per/atom 64
+include parameters.inc
+
+# Generating 1000 water molecules in a random arrangment
+molecule h2omol water.mol
+create_atoms 0 random 1000 87910 NULL mol h2omol 454756 overlap 1.0 maxtry 50
+
+# Placeholder masses and pair_coeffs for polymer types 5-9 (to be updated in polymermerge.lmp)
+mass 3 12.011
+mass 4 35.453
+mass 5 1.008
+mass 6 14.007
+mass 7 15.999
+
+pair_coeff 3 3 0.0660 3.5000
+pair_coeff 4 4 0.1000 4.4000
+pair_coeff 5 5 0.0300 2.5000
+pair_coeff 6 6 0.1700 3.2500
+pair_coeff 7 7 0.1700 3.1200
+
+# Placeholder Bond parameters for polymer types 4-6
+bond_coeff 2 340.0 1.529
+bond_coeff 3 469.0 1.400
+bond_coeff 4 367.0 1.471
+
+# Placeholder Angle parameters for polymer types 4-8
+angle_coeff 2 33.0 107.8
+angle_coeff 3 37.5 110.7
+angle_coeff 4 63.0 120.0
+angle_coeff 5 35.0 120.0
+angle_coeff 6 50.0 109.5
+
+# Placeholder Dihedral parameters for polymer types 1-3 (harmonic style: K d n)
+dihedral_coeff 1 1.4 1 3
+dihedral_coeff 2 3.625 -1 2
+dihedral_coeff 3 1.4 1 3
+
+group H2O type OW HW
+minimize 1.0e-4 1.0e-6 100 1000
+reset_timestep 0
+fix mynpt all npt temp 300 300 100 iso 1 1 1000
+
+thermo 500
+thermo_style custom step temp etotal vol density
+
+
+timestep 1.0
+run 15000
+
+write_restart water.restart
+
+

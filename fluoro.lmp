@@ -1,0 +1,110 @@
+# When using LAMMPS-GUI in your project, please cite: https://doi.org/10.33011/livecoms.6.1.3037
+
+# 1. Initialization & Force Field Styles
+atom_style      full
+units           real
+boundary        p p p
+
+pair_style      lj/cut/coul/long 10.0
+pair_modify     mix geometric
+bond_style      harmonic
+angle_style     harmonic
+dihedral_style  hybrid harmonic opls
+improper_style  cvff
+special_bonds   lj/coul 0.0 0.0 0.5
+kspace_style    pppm 1.0e-5
+
+# 2. Read Base System (nocoeff skips conflicting Dihedral Coeffs in polymermerge.data)
+read_data       polymermerge.data nocoeff extra/atom/types 37 extra/bond/types 41 &
+                extra/angle/types 67 extra/dihedral/types 107 extra/improper/types 19
+
+# 3. Parameters for polymermerge.data (types 1-7)
+mass            1 15.999
+mass            2 1.008
+mass            3 12.011
+mass            4 1.008
+mass            5 14.007
+mass            6 15.999
+mass            7 35.453
+
+pair_coeff      1 1 0.15535 3.166
+pair_coeff      2 2 0.00000 0.000
+pair_coeff      3 3 0.06600 3.500
+pair_coeff      4 4 0.03000 2.500
+pair_coeff      5 5 0.17000 3.250
+pair_coeff      6 6 0.17000 3.120
+pair_coeff      7 7 0.11779 4.417
+
+bond_coeff      1 553.000 1.000
+bond_coeff      2 340.000 1.090
+bond_coeff      3 382.000 1.448
+bond_coeff      4 320.000 1.410
+
+angle_coeff     1 55.000 109.47
+angle_coeff     2 33.000 107.80
+angle_coeff     3 50.000 109.50
+angle_coeff     4 56.200 109.47
+angle_coeff     5 50.000 109.50
+angle_coeff     6 60.000 109.50
+
+dihedral_coeff  1 harmonic 0.000  1 1
+dihedral_coeff  2 harmonic 1.300  1 3
+dihedral_coeff  3 harmonic 0.000 -1 2
+
+# 4. Parameters for Fluoro Molecule (types 8-44)
+include         fluoro.inc
+
+# Prevent bare-charge Coulomb collapse on hydroxyl hydrogens (types 40 & 44)
+pair_coeff      40 40 0.0001 0.5000000
+pair_coeff      44 44 0.0001 0.5000000
+
+# 5. Insert Fluoro Molecule & Define Groups by Atom Type
+molecule        fluoro fluoro.mol
+create_atoms    0 single 0.0 5.0 0.0 mol fluoro 43526
+
+group           solvent type 1 2
+group           poly type 3 4 5 6
+group           fluoro type 8:44
+group           poly_fluoro union poly fluoro
+
+# Remove overlapping water molecules cleanly and re-index atom IDs
+delete_atoms    overlap 1.8 solvent fluoro mol yes
+reset_atoms     id
+
+# 6. Neighbor Settings & Energy Minimization
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+
+minimize        1.0e-4 1.0e-6 1000 10000
+reset_timestep  0
+
+# 7. Output & Interaction Compute
+compute         int fluoro group/group poly pair yes kspace yes
+thermo          500
+thermo_style    custom step temp etotal vol density pe ke press c_int
+
+# 8. Rigid Water Constraint + Safe Push-Off (prevents Lost atoms)
+fix             myshake solvent shake 0.0001 20 0 b 1 a 1
+
+timestep        0.2
+velocity        all create 300.0 492845 dist gaussian loop geom
+fix             pushoff all nve/limit 0.05
+fix             lang all langevin 300.0 300.0 50.0 904297
+run             2000
+unfix           pushoff
+unfix           lang
+
+# 9. NVT Thermalization (0.5 fs)
+timestep        0.5
+fix             mynvt all nvt temp 300.0 300.0 50.0
+run             5000
+unfix           mynvt
+
+dump viz poly_fluoro image 100 myimage-*.png element type size 600 600 zoom 3.13843 shiny 0.6  fsaa no bond atom type  view 180 180 box yes 0.025
+dump_modify viz pad 9 backcolor black backcolor2 white element O H C H N O Cl C C C C C O O C C C C C C O O C C C C C C O C C C H H H H H H H H H H H H  adiam 1 0.76 adiam 2 0.6 adiam 3 0.85 adiam 4 0.6 adiam 5 0.775 adiam 6 0.76 adiam 7 1.135 adiam 8 0.85 adiam 9 0.85 adiam 10 0.85 adiam 11 0.85 adiam 12 0.85 adiam 13 0.76 adiam 14 0.76 adiam 15 0.85 adiam 16 0.85 adiam 17 0.85 adiam 18 0.85 adiam 19 0.85 adiam 20 0.85 adiam 21 0.76 adiam 22 0.76 adiam 23 0.85 adiam 24 0.85 adiam 25 0.85 adiam 26 0.85 adiam 27 0.85 adiam 28 0.85 adiam 29 0.76 adiam 30 0.85 adiam 31 0.85 adiam 32 0.85 adiam 33 0.6 adiam 34 0.6 adiam 35 0.6 adiam 36 0.6 adiam 37 0.6 adiam 38 0.6 adiam 39 0.6 adiam 40 0.6 adiam 41 0.6 adiam 42 0.6 adiam 43 0.6 adiam 44 0.6  
+
+
+# 10. NPT Equilibration / Production (1.0 fs)
+timestep        1.0
+fix             mynpt all npt temp 300.0 300.0 100.0 iso 1.0 1.0 1000.0
+run             10000

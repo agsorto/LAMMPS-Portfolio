@@ -1,0 +1,61 @@
+# When using LAMMPS-GUI in your project, please cite: https://doi.org/10.33011/livecoms.6.1.3037
+
+read_restart water.restart
+
+pair_modify mix geometric
+kspace_style pppm 1e-5
+
+# Define labelmap 
+labelmap atom 3 PC 4 PCl 5 PH 6 PN 7 PO
+
+# Polymer masses
+mass PC 12.011
+mass PCl 35.453
+mass PH 1.008
+mass PN 14.007
+mass PO 15.999
+
+# Polymer OPLS-AA non-bonded parameters
+pair_coeff PC PC 0.0660 3.5000
+pair_coeff PCl PCl 0.1000 4.4000
+pair_coeff PH PH 0.0300 2.5000
+pair_coeff PN PN 0.1700 3.2500
+pair_coeff PO PO 0.1700 3.1200
+
+# Polymer OPLS-AA bond parameters
+bond_coeff 2 340.0 1.529
+bond_coeff 3 469.0 1.400
+bond_coeff 4 367.0 1.471
+
+# Polymer OPLS-AA angle parameters
+angle_coeff 2 33.0 107.8
+angle_coeff 3 37.5 110.7
+angle_coeff 4 63.0 120.0
+angle_coeff 5 35.0 120.0
+angle_coeff 6 50.0 109.5
+
+# Polymer harmonic dihedral parameters
+dihedral_coeff 1 1.4 1 3
+dihedral_coeff 2 3.625 -1 2
+dihedral_coeff 3 1.4 1 3
+
+molecule pvbtmac pvbtmactrimer.mol
+create_atoms 0 single 0 0 0 mol pvbtmac 454756
+group POL type PC PCl PH PN PO
+
+delete_atoms overlap 2.0 H2O POL mol yes
+
+minimize 1.0e-4 1.0e-6 1000 10000
+reset_timestep 0
+
+fix mynpt all npt temp 300 300 100 iso 1 1 1000
+fix myrct POL recenter 0 0 0 shift all
+
+dump viz POL image 100 myimage-*.png element type size 600 600 zoom 2.85312 shiny 0.6  fsaa no bond atom type  view 60 30 box no 0.0
+dump_modify viz pad 9 backcolor black backcolor2 white element O H C Cl H N O  adiam 1 0.76 adiam 2 0.6 adiam 3 0.85 adiam 4 1.135 adiam 5 0.6 adiam 6 0.775 adiam 7 0.76  
+
+thermo 500
+thermo_style custom step temp etotal vol density
+timestep 1.0
+run 10000
+write_restart polymermerge.restart

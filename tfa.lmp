@@ -1,0 +1,63 @@
+# When using LAMMPS-GUI in your project, please cite: https://doi.org/10.33011/livecoms.6.1.3037
+
+atom_style full
+units real
+pair_style lj/cut/coul/long 10.0
+bond_style harmonic
+angle_style harmonic
+dihedral_style harmonic
+improper_style cvff
+kspace_style ewald 1e-5
+
+read_data polymermerge.data extra/atom/types 3 extra/bond/types 6 extra/angle/types 4 &
+          extra/dihedral/types 1 extra/improper/types 1 &
+          extra/bond/per/atom 4 extra/angle/per/atom 6 &
+          extra/dihedral/per/atom 6 extra/improper/per/atom 1
+
+molecule TFA tfa.mol
+create_atoms 0 single 0.0 2.5 0.0 mol TFA 54312
+
+mass 8 12.011
+mass 9 12.011
+mass 10 15.9994
+
+pair_coeff 7 7 0.053 2.950
+pair_coeff 8 8 0.066 3.500
+pair_coeff 9 9 0.105 3.750
+pair_coeff 10 10 0.210 2.960
+
+bond_coeff 5 367.0000 1.3320
+bond_coeff 6 367.0000 1.3320
+bond_coeff 7 367.0000 1.3320
+bond_coeff 8 317.0000 1.5220
+bond_coeff 9 570.0000 1.2290
+bond_coeff 10 450.0000 1.3640
+
+angle_coeff 7 50.000 109.500
+angle_coeff 8 77.000 109.100
+angle_coeff 9 80.000 121.000
+angle_coeff 10 35.000 113.000
+
+dihedral_coeff 4 0.270 1 3
+
+improper_coeff 1 10.500 -1 2
+
+group TFA type 7 8 9 10
+group poly type 3 4 5 6
+group poly_tfa type 3 4 5 6 7 8 9 10
+
+dump viz poly_tfa image 100 myimage-*.png element type size 600 600 zoom 2.85312 shiny 0.6  fsaa no bond atom type  view 0 0 box yes 0.025
+dump_modify viz pad 9 backcolor black backcolor2 white element O H C Cl H N O C C O  adiam 1 0.76 adiam 2 0.6 adiam 3 0.85 adiam 4 1.135 adiam 5 0.6 adiam 6 0.775 adiam 7 0.76 adiam 8 0.85 adiam 9 0.85 adiam 10 0.76  
+
+
+minimize 1.0e-4 1.0e-6 1000 10000
+
+fix mynpt all npt temp 300 300 100 iso 1 1 1000
+compute int TFA group/group poly pair yes kspace yes
+
+thermo 500
+thermo_style custom step temp etotal vol density pe ke press c_int
+
+timestep 1.0
+run 20000
+

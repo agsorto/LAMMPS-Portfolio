@@ -1,0 +1,61 @@
+# When using LAMMPS-GUI in your project, please cite: https://doi.org/10.33011/livecoms.6.1.3037
+
+atom_style full
+units real
+pair_style lj/cut/coul/long 10.0
+pair_modify mix geometric
+bond_style harmonic
+angle_style harmonic
+dihedral_style harmonic
+improper_style cvff
+special_bonds lj/coul 0.0 0.0 0.5
+kspace_style ewald 1e-5
+
+read_data polymermerge.data extra/atom/types 2 extra/bond/types 2 extra/angle/types 2 &
+          extra/dihedral/types 1 extra/improper/types 1 &
+          extra/bond/per/atom 3 extra/angle/per/atom 3 &
+          extra/dihedral/per/atom 4 extra/improper/per/atom 1
+
+molecule BENZ benzene.mol
+create_atoms 0 single 2.0 -4.0 0.0 mol BENZ 54312
+
+mass 8 12.011
+mass 9 1.008
+
+pair_coeff 8 8 0.070 3.5500
+pair_coeff 9 9 0.030 2.4200
+
+bond_coeff 5 469.0000 1.4000
+bond_coeff 6 367.0000 1.0800
+
+angle_coeff 7 63.000 120.000
+angle_coeff 8 35.000 120.000
+
+dihedral_coeff 4 3.625 -1 2
+
+improper_coeff 1 2.500 -1 2
+
+group BENZ type 8 9
+group poly type 3 4 5 6
+group poly_benz type 3 4 5 6 8 9
+
+group solvent type 1 2
+delete_atoms overlap 1.8 solvent BENZ mol yes
+reset_atoms id
+
+dump viz poly_benz image 100 myimage-*.png element type size 600 600 zoom 3.45227 shiny 0.6  fsaa no bond atom type  view 130 -100 box no 0.0 center s 0.512212 0.481173 0.519565
+dump_modify viz pad 9 backcolor black backcolor2 white element O H C Cl H N O C H  adiam 1 0.76 adiam 2 0.6 adiam 3 0.85 adiam 4 1.135 adiam 5 0.6 adiam 6 0.775 adiam 7 0.76 adiam 8 0.85 adiam 9 0.6  
+
+
+minimize 1.0e-4 1.0e-6 1000 10000
+reset_timestep 0
+
+velocity all create 300 492845 dist gaussian loop geom
+fix mynpt all npt temp 300 300 100 iso 1 1 1000
+compute int BENZ group/group poly pair yes kspace yes
+
+thermo 500
+thermo_style custom step temp etotal vol density pe ke press c_int
+
+timestep 1.0
+run 20000
